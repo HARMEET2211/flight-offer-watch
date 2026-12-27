@@ -8,6 +8,7 @@
   },
   "scripts": {
     "report": "node check.js",
-    "test": "node --test"
+    "test": "node --test",
+    "review": "node review.js"
   }
 }

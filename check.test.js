@@ -22,3 +22,9 @@ test('source checks persist history, flag a failed check and regenerate the repo
   assert.match(page,/EMTFIRST/);
   db.close();
 });
+
+test('explicit IST booking time survives extraction',async()=>{
+  const {extract}=await import('./check.js');
+  const result=extract({code:'EMTFIRST'},'Flight New User Offer Save 12% Use code : EMTFIRST Valid till : 31st Dec 2026 at 7:45 PM IST','2026-12-30T00:00:00Z');
+  assert.equal(result.deadline,'2026-12-31T19:45:00+05:30');
+});

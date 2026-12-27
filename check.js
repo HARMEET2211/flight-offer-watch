@@ -1,8 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { refresh, render } from './report.js';
+import { publish } from "./publish.js";
+import { refresh } from './report.js';
 
 const sources = JSON.parse(readFileSync(new URL('./offers.json', import.meta.url)));
 const datePattern = /(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})/i;
@@ -12,7 +13,14 @@ function parseDate(text) {
   const [, day, month, year] = match;
   const stamp = Date.parse(day + ' ' + month + ' ' + year + ' 00:00:00 GMT');
   if (!Number.isFinite(stamp) || new Date(stamp).getUTCDate() !== Number(day)) throw Error('Invalid booking date');
-  return new Date(stamp).toISOString().slice(0,10);
+  const date = new Date(stamp).toISOString().slice(0,10);
+  const time = text.slice(match.index + match[0].length).match(/^\s*(?:,|at)?\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*(IST|UTC)\b/i);
+  if (!time) return date;
+  let hour = Number(time[1]);
+  const minute = Number(time[2]);
+  if (minute > 59 || hour > 23 || (time[3] && (hour < 1 || hour > 12))) throw Error('Invalid booking time');
+  if (time[3]) hour = hour % 12 + (time[3].toUpperCase()==='PM' ? 12 : 0);
+  return date+'T'+String(hour).padStart(2,'0')+':'+time[2]+':00'+(time[4].toUpperCase()==='IST' ? '+05:30' : 'Z');
 }
 
 export function extract(source, html, checked) {
@@ -24,7 +32,7 @@ export function extract(source, html, checked) {
     period = text.match(/Offer Period:\s*Till\s+([^.;]{1,80})/i)?.[1];
     terms = text.match(/The Offer will be applicable for both domestic and international bookings[^.]{0,140}/i)?.[0];
   } else {
-    const card = text.match(/Flight New User Offer\s+(.{1,180}?)\s+Use code\s*:\s*EMTFIRST\s+Valid till\s*:\s*(\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4})/i);
+    const card = text.match(/Flight New User Offer\s+(.{1,180}?)\s+Use code\s*:\s*EMTFIRST\s+Valid till\s*:\s*(\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4}(?:\s*(?:,|at)?\s*\d{1,2}:\d{2}\s*(?:AM|PM)?\s*(?:IST|UTC)\b)?)/i);
     detail = card?.[1];
     period = card?.[2];
     terms = 'New user offer. See the source for full conditions.';
@@ -57,10 +65,7 @@ export async function check(folder, load = async url => {
       r.offer ? 'ok' : 'error', r.offer ? JSON.stringify(r.offer) : r.error);
     refresh(db,results.filter(r=>r.offer).map(r=>r.offer));
     db.exec('RELEASE capture');
-    const failures = results.filter(r=>r.error).map(r=>r.source.platform);
-    const tmp = join(folder,run+'.tmp.html');
-    writeFileSync(tmp,render(db,Date.now(),failures));
-    renameSync(tmp,join(folder,'index.html'));
+    publish(db,folder);
     return results.map(r=>({platform:r.source.platform,result:r.error ?? 'ok'}));
   } finally { db.close(); }
 }
