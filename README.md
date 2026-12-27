@@ -22,3 +22,9 @@ An operator with access to the Mac account can run the following commands from t
     npm run review -- add manual-offer new-offer.json
 
 For edit, supply a JSON object containing only corrected fields. For add, supply platform, discount, terms and HTTPS source. Optional fields are code and deadline. Enter an exact timestamp with time zone only when supported by the source. Keep local database access limited to trusted Mac users. This dashboard and digest work offline after generation.
+
+## Daily public refresh
+
+The daily Mac automation runs `npm run daily` from this project. It checks both sources, records their outcomes in local SQLite, publishes the dashboard and digest together on the demo repository's main branch, then reads both public URLs and compares their contents to the pushed commit. A failed source appears as unavailable in the published snapshot and the command reports failure.
+
+The Mac needs internet, Node, Git, and GitHub CLI signed in with write access to HARMEET2211/flight-offer-watch-demo. The local Pages checkout is ignored by Git. Use `npm run report` for a local-only refresh.
