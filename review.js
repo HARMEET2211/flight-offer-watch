@@ -5,9 +5,10 @@ import { publish } from './publish.js';
 
 export function review(db, action, id, patch = {}) {
   if (!['add','edit','hide','restore'].includes(action) || !id) throw Error('Expected add, edit, hide or restore and an offer ID');
-  const allowed = ['platform','discount','terms','source','code','deadline','tripRules'];
+  const allowed = ['platform','discount','terms','source','code','deadline','tripRules','kind'];
   for (const key of Object.keys(patch)) if (!allowed.includes(key)) throw Error('Unexpected field: '+key);
   for (const [key,value] of Object.entries(patch)) {
+    if (key === 'kind' && value !== 'fare') throw Error('Unknown offer kind');
     if (key === 'tripRules') {
       const validDate = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
         Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
