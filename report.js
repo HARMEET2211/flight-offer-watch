@@ -52,6 +52,11 @@ export function visibleOffers(db) {
   return Array.from(rows.values()).filter(o=>!o.hidden);
 }
 
+export function matchesTrip(rules, from, to, date) {
+  return !!date && Array.isArray(rules) && rules.some(rule =>
+    rule.from === from && rule.to === to && rule.start <= date && date <= rule.end);
+}
+
 export function render(db, now, failures = []) {
   const rows = visibleOffers(db).filter(o=>status(o.deadline,now)!=='Expired');
   const urgent = rows.filter(o => status(o.deadline, now) === 'Ending within 24 hours');
@@ -60,8 +65,9 @@ export function render(db, now, failures = []) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Flight Offer Watch</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f5f3ee;color:#163330;font:17px/1.5 system-ui}main{max-width:850px;margin:auto;padding:6vh 5vw}h1{font:clamp(36px,7vw,66px) Georgia;margin:0}header{border-bottom:3px solid #26685c;padding-bottom:1em}article{background:white;padding:1em 1.4em;margin:1em 0;border-radius:10px}h2,p{margin:.4em 0}small{color:#425c57}a{color:#146657}code{background:#edf3ef;padding:.2em}form{margin:2rem 0;padding:1.5rem;background:#fff;border-radius:12px}fieldset{border:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:1rem;margin:1rem 0}fieldset label{display:grid;gap:.35rem;font-weight:600}select,input,button{font:inherit;padding:.5rem;border:1px solid #a4b9ae;border-radius:5px;min-width:0}button{background:#195e50;color:#fff;padding:.65rem 1.3rem;cursor:pointer}[hidden]{display:none!important}</style>
 <main><header><h1>Flight Offer Watch</h1><p>India · Tracked booking offers</p>${failures.map(name => `<p>Check unavailable · ${escape(name)}</p>`).join('')}<strong>${urgent.length} confirmed ending within 24 hours</strong><p><small>Report as of ${new Date(now).toISOString()} (UTC)</small></p></header><form id="trip"><h2>Find offers for your trip</h2><fieldset><label>From<select id="origin" required><option value="">Departure airport</option>${options}</select></label><label>To<select id="destination" required><option value="">Arrival airport</option>${options}</select></label><label>Departure date<input id="departure" type="date" required></label></fieldset><button>Show offers</button></form>
-<section id="results" hidden><h2 id="itinerary" tabindex="-1"></h2><p>These promotions can be checked when booking today. Confirm your route, travel date and fare with the platform.</p><p><label>Search offers <input id="query" type="search"></label> <label><input id="soon" type="checkbox"> Ending within 24 hours</label> · <a href="digest.txt">Read digest</a></p><p id="empty" hidden>No matching offers</p>
-${rows.map(o=>`<article data-deadline="${escape(o.deadline ?? '')}" data-urgent="${status(o.deadline,now) === 'Ending within 24 hours'}"><small>${escape(o.platform)} · ${status(o.deadline,now)}</small><h2>${escape(o.discount)}</h2><p>${escape(o.terms)}</p><p>Code <code>${escape(o.code ?? 'None listed')}</code></p><p>Booking deadline · ${escape(o.deadline ?? 'Unknown')}</p><small><a href="${escape(o.source)}">Official offer</a> · Source checked ${escape(o.checked)}</small></article>`).join('')}</section></main><script>
+<section id="results" hidden><h2 id="itinerary" tabindex="-1"></h2><p>Matches require published eligibility for this departure airport, arrival airport and travel date. Fare and payment conditions still apply.</p><p><label>Search offers <input id="query" type="search"></label> <label><input id="soon" type="checkbox"> Ending within 24 hours</label> · <a href="digest.txt">Read digest</a></p><p id="empty" hidden>No confirmed offers match your trip and filters.</p>
+${rows.map(o=>`<article hidden data-rules="${escape(JSON.stringify(o.tripRules ?? []))}" data-deadline="${escape(o.deadline ?? '')}" data-urgent="${status(o.deadline,now) === 'Ending within 24 hours'}"><small>${escape(o.platform)} · ${status(o.deadline,now)}</small><h2>${escape(o.discount)}</h2><p>${escape(o.terms)}</p><p>Code <code>${escape(o.code ?? 'None listed')}</code></p><p>Booking deadline · ${escape(o.deadline ?? 'Unknown')}</p><small><a href="${escape(o.source)}">Official offer</a> · Source checked ${escape(o.checked)}</small></article>`).join('')}</section></main><script>
+${matchesTrip.toString()}
 const query=document.querySelector('#query'), soon=document.querySelector('#soon');
 const form=document.querySelector('#trip'), origin=document.querySelector('#origin'), destination=document.querySelector('#destination'), departure=document.querySelector('#departure'), results=document.querySelector('#results');
 function today(){return new Date(Date.now()+330*60000).toISOString().slice(0,10)}
@@ -83,7 +89,8 @@ function filter(){
   for(const card of document.querySelectorAll('article')){
     const deadline=card.dataset.deadline;
     const elapsed=deadline && (deadline.length===10 ? deadline<today() : Date.parse(deadline)<=Date.now());
-    card.hidden=elapsed || !card.textContent.toLowerCase().includes(query.value.trim().toLowerCase()) || (soon.checked && card.dataset.urgent!=='true');
+    const routeMatch=matchesTrip(JSON.parse(card.dataset.rules),origin.value.slice(-4,-1),destination.value.slice(-4,-1),departure.value);
+    card.hidden=!routeMatch || !deadline || elapsed || !card.textContent.toLowerCase().includes(query.value.trim().toLowerCase()) || (soon.checked && card.dataset.urgent!=='true');
     if(!card.hidden) matches++;
   }
   document.querySelector('#empty').hidden=matches>0;

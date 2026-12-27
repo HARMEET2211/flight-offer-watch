@@ -5,9 +5,17 @@ import { publish } from './publish.js';
 
 export function review(db, action, id, patch = {}) {
   if (!['add','edit','hide','restore'].includes(action) || !id) throw Error('Expected add, edit, hide or restore and an offer ID');
-  const allowed = ['platform','discount','terms','source','code','deadline'];
+  const allowed = ['platform','discount','terms','source','code','deadline','tripRules'];
   for (const key of Object.keys(patch)) if (!allowed.includes(key)) throw Error('Unexpected field: '+key);
   for (const [key,value] of Object.entries(patch)) {
+    if (key === 'tripRules') {
+      const validDate = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
+        Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
+      if (!Array.isArray(value) || !value.every(r=>r && /^[A-Z]{3}$/.test(r.from) &&
+        /^[A-Z]{3}$/.test(r.to) && r.from !== r.to && validDate(r.start) &&
+        validDate(r.end) && r.start <= r.end)) throw Error('Invalid route or travel window');
+      continue;
+    }
     if ((key === 'deadline' || key === 'code') && value === null) continue;
     if (typeof value !== 'string' || !value.trim()) throw Error('Invalid '+key);
   }
