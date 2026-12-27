@@ -1,0 +1,4 @@
+[
+  {"id":"paytm-bestprice","platform":"Paytm","discount":"10% off, capped at ₹1,000","code":"BESTPRICE","terms":"Regular domestic or international fares through the Checkin app. Other codes cannot be combined.","source":"https://paytm.com/offer/flight-tickets/bestprice","deadline":"2026-12-31","checked":"2026-12-27T06:00:22Z"},
+  {"id":"emt-first","platform":"EaseMyTrip","discount":"12% off first flight booking","code":"EMTFIRST","terms":"New registered customers. Check the applicable cap and fare conditions before booking.","source":"https://www.easemytrip.com/flights/","deadline":"2026-12-31","checked":"2026-12-27T06:00:22Z"}
+]
